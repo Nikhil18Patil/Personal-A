@@ -224,6 +224,5 @@ async def chat(body: ChatIn, user: User = Depends(get_current_user), db: Session
 # -------------------------------------------------------------- frontend
 _here = Path(__file__).resolve().parent
 FRONTEND_DIR = next((p for p in (_here / "frontend", _here.parent / "frontend") if p.is_dir()), None)
-if FRONTEND_DIR is None:
-    raise RuntimeError("frontend/ folder not found next to main.py")
-app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+if FRONTEND_DIR and not os.getenv("VERCEL"):  # on Vercel, public/ is served by the CDN
+    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
