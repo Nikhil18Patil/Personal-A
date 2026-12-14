@@ -222,7 +222,13 @@ async def chat(body: ChatIn, user: User = Depends(get_current_user), db: Session
 
 
 # -------------------------------------------------------------- frontend
+# Frontend
 _here = Path(__file__).resolve().parent
-FRONTEND_DIR = next((p for p in (_here / "frontend", _here.parent / "frontend") if p.is_dir()), None)
-if FRONTEND_DIR and not os.getenv("VERCEL"):  # on Vercel, public/ is served by the CDN
-    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+PUBLIC_DIR = _here / "public"
+
+if PUBLIC_DIR.is_dir() and not os.getenv("VERCEL"):
+    app.mount(
+        "/",
+        StaticFiles(directory=PUBLIC_DIR, html=True),
+        name="frontend"
+    )
