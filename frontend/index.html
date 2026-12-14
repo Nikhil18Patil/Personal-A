@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #eceef2; --surface: #ffffff; --ink: #1b1f27; --muted: #6b7280;
+    --line: #d9dce3; --accent: #2f4bd8; --accent-ink: #ffffff; --danger: #b42318;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171d; --panel: #1b1f27; --surface: #222733; --ink: #e8eaf0; --muted: #98a0b0;
+      --line: #313746; --accent: #7b91ff; --accent-ink: #10131a; --danger: #f97066;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: "Instrument Sans", system-ui, sans-serif; background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.5; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  /* ---------- login ---------- */
+  #login { min-height: 100%; display: grid; place-items: center; padding: 24px; }
+  .login-card { width: min(380px, 100%); }
+  .login-card h1 { font-size: 28px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .login-card p { color: var(--muted); margin: 0 0 28px; }
+  .google-btn {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px;
+    padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface);
+    text-decoration: none; color: var(--ink); font-weight: 500;
+  }
+  .google-btn:hover { border-color: var(--accent); }
+  .fine { font-size: 13px; color: var(--muted); margin-top: 16px; }
+  .err { color: var(--danger); font-size: 14px; margin-bottom: 16px; }
+
+  /* ---------- app shell ---------- */
+  #app { height: 100%; display: grid; grid-template-columns: 272px 1fr; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .side-top { padding: 12px; }
+  .new-chat { width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-weight: 500; }
+  .new-chat:hover { border-color: var(--accent); }
+  .side-scroll { flex: 1; overflow-y: auto; padding: 4px 12px 12px; }
+  .side-scroll h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 20px 0 8px; }
+  .empty-note { color: var(--muted); font-size: 13px; }
+
+  .plugin { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; }
+  .plugin:hover { background: var(--surface); }
+  .plugin .ico { width: 32px; height: 32px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; flex: none; }
+  .plugin .meta { flex: 1; min-width: 0; }
+  .plugin .name { font-weight: 500; line-height: 1.2; }
+  .plugin .desc { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plugin button { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; font-size: 13px; }
+  .plugin button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .plugin button:disabled { color: var(--muted); cursor: default; }
+
+  .profile { border-top: 1px solid var(--line); padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 600; object-fit: cover; flex: none; }
+  .profile .who { flex: 1; min-width: 0; line-height: 1.2; }
+  .profile .who b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .profile .who span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .logout { background: none; border: 0; color: var(--muted); font-size: 13px; padding: 4px 6px; border-radius: 6px; }
+  .logout:hover { color: var(--ink); background: var(--surface); }
+
+  /* ---------- chat ---------- */
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .menu-btn { display: none; }
+  #thread { flex: 1; overflow-y: auto; padding: 24px 16px; }
+  .col { max-width: 720px; margin: 0 auto; }
+  .hello { margin-top: 18vh; text-align: center; }
+  .hello h1 { font-size: 30px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 8px; }
+  .hello p { color: var(--muted); margin: 0; }
+  .msg { display: flex; margin: 0 0 18px; }
+  .msg.user { justify-content: flex-end; }
+  .bubble { max-width: 85%; white-space: pre-wrap; word-wrap: break-word; }
+  .msg.user .bubble { background: var(--panel); padding: 10px 14px; border-radius: 16px; }
+  .composer-wrap { padding: 0 16px 20px; }
+  .composer { display: flex; align-items: flex-end; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 8px 8px 8px 16px; }
+  .composer:focus-within { border-color: var(--accent); }
+  .composer textarea { flex: 1; border: 0; outline: 0; resize: none; background: transparent; color: var(--ink); font: inherit; max-height: 200px; padding: 6px 0; }
+  .send { width: 36px; height: 36px; border-radius: 10px; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
+  .send:disabled { opacity: .35; cursor: default; }
+
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; }
+
+  @media (max-width: 760px) {
+    #app { grid-template-columns: 1fr; }
+    aside { position: fixed; inset: 0 56px 0 0; z-index: 5; transform: translateX(-100%); transition: transform .2s; }
+    aside.open { transform: none; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35); }
+    .menu-btn { display: block; align-self: flex-start; margin: 10px 12px 0; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+  }
+  @media (prefers-reduced-motion: reduce) { aside { transition: none; } }
+</style>
+</head>
+<body>
+
+<!-- Login / sign up -->
+<section id="login" hidden>
+  <div class="login-card">
+    <h1>Sign in to continue</h1>
+    <p>New here? Your account is created automatically the first time you sign in.</p>
+    <div id="login-error" class="err" hidden></div>
+    <a class="google-btn" id="google-login" href="/auth/google/login">
+      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+        <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/>
+        <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/>
+        <path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/>
+        <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/>
+      </svg>
+      Continue with Google
+    </a>
+    <p class="fine">We only ask for your name, email and profile picture.</p>
+  </div>
+</section>
+
+<!-- Chat -->
+<div id="app" hidden>
+  <aside id="sidebar">
+    <div class="side-top"><button class="new-chat" id="new-chat">New chat</button></div>
+    <div class="side-scroll">
+      <h2>Chats</h2>
+      <div class="empty-note">Your conversations will appear here.</div>
+      <h2>Plugins</h2>
+      <div id="plugins"></div>
+    </div>
+    <div class="profile">
+      <div id="avatar" class="avatar"></div>
+      <div class="who"><b id="who-name"></b><span id="who-email"></span></div>
+      <button class="logout" id="logout">Sign out</button>
+    </div>
+  </aside>
+
+  <main>
+    <button class="menu-btn" id="menu-btn" aria-label="Open sidebar">Menu</button>
+    <div id="thread"><div class="col" id="messages"></div></div>
+    <div class="composer-wrap">
+      <div class="col">
+        <div class="composer">
+          <textarea id="input" rows="1" placeholder="Message" aria-label="Message"></textarea>
+          <button class="send" id="send" aria-label="Send message" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+// Backend URL. Same origin when FastAPI serves this page (port 8000); otherwise point at the backend.
+const API_BASE = location.port === "8000" || location.protocol === "https:" ? "" : "http://localhost:8000";
+$("google-login").href = API_BASE + "/auth/google/login";
+const ICONS = {
+  google_drive: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 3h8l6 10-4 7H6l-4-7z"/><path d="M8 3l6 10h8M2 13h12l4 7"/></svg>',
+  gmail: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+};
+
+async function api(path, opts = {}) {
+  const res = await fetch(API_BASE + path, { credentials: "include", ...opts });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail || detail; } catch (_) {}
+    const e = new Error(detail); e.status = res.status; throw e;
+  }
+  return res.json();
+}
+
+function toast(text) {
+  const t = document.createElement("div");
+  t.className = "toast"; t.textContent = text; t.setAttribute("role", "status");
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2400);
+}
+
+/* ---------- boot ---------- */
+(async function boot() {
+  try {
+    const user = await api("/auth/me");
+    showApp(user);
+  } catch (e) {
+    const err = new URLSearchParams(location.search).get("auth_error");
+    if (err) {
+      const box = $("login-error");
+      box.textContent = err === "access_denied" ? "Sign-in was cancelled. Try again when you're ready." : "Sign-in failed. Try again.";
+      box.hidden = false;
+      history.replaceState({}, "", location.pathname);
+    }
+    $("login").hidden = false;
+  }
+})();
+
+function showApp(user) {
+  $("login").hidden = true;
+  $("app").hidden = false;
+  $("who-name").textContent = user.name || user.email;
+  $("who-email").textContent = user.email;
+  const av = $("avatar");
+  if (user.picture) {
+    const img = document.createElement("img");
+    img.className = "avatar"; img.alt = ""; img.src = user.picture; img.referrerPolicy = "no-referrer";
+    av.replaceWith(img); img.id = "avatar";
+  } else {
+    av.textContent = (user.name || user.email)[0].toUpperCase();
+  }
+  renderEmpty(user);
+  loadPlugins();
+  handlePluginRedirect();
+  $("input").focus();
+}
+
+/* ---------- plugins ---------- */
+const connect = (id) => { location.href = API_BASE + "/plugins/" + id + "/connect"; };
+
+async function loadPlugins() {
+  const list = await api("/plugins");
+  const box = $("plugins");
+  box.innerHTML = "";
+  for (const p of list) {
+    const row = document.createElement("div");
+    row.className = "plugin";
+    row.innerHTML = `<div class="ico">${ICONS[p.id] || ""}</div>
+      <div class="meta"><div class="name"></div><div class="desc"></div></div><button></button>`;
+    row.querySelector(".name").textContent = p.name;
+    const desc = row.querySelector(".desc"), btn = row.querySelector("button");
+
+    if (p.status === "connected") {
+      desc.textContent = "Connected";
+      btn.textContent = "Disconnect";
+      btn.addEventListener("click", async () => {
+        if (!confirm("Disconnect " + p.name + "? Google keeps the permission until you remove it at myaccount.google.com/permissions.")) return;
+        await api("/plugins/" + p.id + "/disconnect", { method: "POST" });
+        loadPlugins();
+      });
+    } else if (p.status === "needs_reauth") {
+      desc.textContent = "Permission expired";
+      btn.textContent = "Reconnect";
+      btn.style.borderColor = "var(--accent)"; btn.style.color = "var(--accent)";
+      btn.addEventListener("click", () => connect(p.id));
+    } else {
+      desc.textContent = p.description;
+      btn.textContent = "Connect";
+      btn.addEventListener("click", () => connect(p.id));
+    }
+    box.appendChild(row);
+  }
+}
+
+// Google sends the user back here with ?plugin_connected=... or ?plugin_error=...
+function handlePluginRedirect() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has("plugin_connected") && !q.has("plugin_error")) return;
+  const names = { google_drive: "Google Drive", gmail: "Gmail" };
+  const name = names[q.get("plugin_connected") || q.get("plugin")] || "The plugin";
+  const messages = {
+    cancelled: "Connection cancelled.",
+    missing_scopes: "Some permissions were unchecked. Connect " + name + " again and keep every box checked.",
+    wrong_account: "Use the same Google account you signed in with.",
+  };
+  toast(q.has("plugin_connected") ? name + " connected." : messages[q.get("plugin_error")] || "Couldn't connect " + name + ".");
+  history.replaceState({}, "", location.pathname);
+  loadPlugins();
+}
+
+/* ---------- chat ---------- */
+function renderEmpty(user) {
+  const first = (user.name || "").split(" ")[0];
+  $("messages").innerHTML = `<div class="hello"><h1>${first ? "Hi, " + escapeHtml(first) : "Hi"}</h1><p>What do you want to work on?</p></div>`;
+}
+function escapeHtml(s) { return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(16).slice(2));
+let threadId = newId();
+
+function addMessage(role, text) {
+  const hello = document.querySelector(".hello");
+  if (hello) hello.remove();
+  const m = document.createElement("div");
+  m.className = "msg " + role;
+  const b = document.createElement("div");
+  b.className = "bubble"; b.textContent = text;
+  m.appendChild(b);
+  $("messages").appendChild(m);
+  $("thread").scrollTop = $("thread").scrollHeight;
+  return b;
+}
+
+let busy = false;
+async function send() {
+  const text = $("input").value.trim();
+  if (!text || busy) return;
+  busy = true;
+  addMessage("user", text);
+  $("input").value = ""; autoGrow(); $("send").disabled = true;
+  const bubble = addMessage("assistant", "Thinking…");
+  try {
+    const r = await api("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, thread_id: threadId }),
+    });
+    bubble.textContent = r.reply || "(no reply)";
+  } catch (e) {
+    bubble.textContent = e.message;
+    if (e.status === 409) loadPlugins();   // permission lost: the sidebar now shows Reconnect
+    else if (e.status >= 500) threadId = newId();  // history may be broken: start a clean thread
+  } finally {
+    busy = false;
+    $("thread").scrollTop = $("thread").scrollHeight;
+  }
+}
+
+function autoGrow() {
+  const el = $("input");
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight, 200) + "px";
+}
+
+$("input").addEventListener("input", () => { autoGrow(); $("send").disabled = !$("input").value.trim(); });
+$("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("send").addEventListener("click", send);
+$("new-chat").addEventListener("click", async () => { threadId = newId(); renderEmpty(await api("/auth/me")); $("input").focus(); $("sidebar").classList.remove("open"); });
+$("menu-btn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+$("logout").addEventListener("click", async () => { await api("/auth/logout", { method: "POST" }); location.reload(); });
+</script>
+</body>
+</html>
